@@ -14,6 +14,16 @@
 // makes the pitch read like a real product announcement. It is short
 // enough to repeat the next day, and the joke is not a coin anyone has
 // already launched: regret itself, with a ticker.
+//
+// How the pitch is built: three fixed clauses joined with a single
+// space each. Clause 1 names the coin — $REGRET (Seller's Remorse) —
+// so the name does the setup. Clause 2 states its claim: the only
+// token that moons the moment you sell it. Clause 3 is the hook that
+// makes the claim memorable: a push notification saying 'told you
+// so', the mock use case that makes the pitch read like a real
+// product announcement. Nothing is templated or computed at run time;
+// the clauses are literal strings, so the rendered pitch is fixed at
+// 134 characters.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -33,6 +43,11 @@ function renderPitch(clauses: readonly string[]): string {
   return clauses.join(" ");
 }
 
+// Robustness gate: the pitch must be non-empty, inside the allowed
+// character range, a single line, and must still contain the two
+// load-bearing phrases (the coin's ticker and the notification hook).
+// Any of these failing means the pitch was damaged, so fail loudly
+// instead of writing a broken entry.
 function assertWithinGate(text: string): void {
   const chars = [...text].length;
   if (chars < GATE_MIN || chars > GATE_MAX) {
@@ -41,8 +56,17 @@ function assertWithinGate(text: string): void {
   if (text.trim().length === 0) {
     throw new Error("gate failed: pitch is only white space");
   }
+  if (text.includes("\n")) {
+    throw new Error("gate failed: pitch must be a single line");
+  }
+  for (const required of ["$REGRET", "told you so"]) {
+    if (!text.includes(required)) {
+      throw new Error(`gate failed: pitch is missing required phrase ${JSON.stringify(required)}`);
+    }
+  }
 }
 
+// Render the pitch, run the gate, then write the file.
 const pitch = renderPitch(CLAUSES);
 assertWithinGate(pitch);
 
